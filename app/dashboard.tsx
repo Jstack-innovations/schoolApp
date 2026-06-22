@@ -6,8 +6,17 @@ import {
   StyleSheet,
   Dimensions,
   TouchableOpacity,
-  Animated
+  Animated,
+  Easing
 } from "react-native";
+import SkeletonContent from "react-native-skeleton-content-nonexpo";
+import Svg, { Path } from 'react-native-svg';
+import { useFonts, Sacramento_400Regular } from '@expo-google-fonts/sacramento';
+import AppLoading from 'expo-app-loading';
+import SyllabusTicker from "../components/SyllabusTicker"; 
+import { Video } from 'expo-av';
+import { BlurView } from "expo-blur";
+import { ImageBackground } from "react-native";
 import { useRef } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 import SchoolActionOverlay from "../components/SchoolActionOverlay";
@@ -21,10 +30,62 @@ import HorizontalBar from "../components/HorizontalBar";
 
 const screenWidth = Dimensions.get("window").width;
 
+const SkeletonShimmer = ({ width, height, borderRadius = 8, style }) => {
+  const pixelWidth =
+    typeof width === "string" && width.endsWith("%")
+      ? (parseFloat(width) / 100) * screenWidth
+      : width; // convert % to px
+
+  const shimmerAnim = useRef(new Animated.Value(-1)).current;
+
+  useEffect(() => {
+    Animated.loop(
+      Animated.timing(shimmerAnim, {
+        toValue: 1,
+        duration: 1200,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      })
+    ).start();
+  }, []);
+
+  const translateX = shimmerAnim.interpolate({
+    inputRange: [-1, 1],
+    outputRange: [-pixelWidth, pixelWidth],
+  });
+
+  return (
+    <View
+      style={{
+        width: pixelWidth,
+        height,
+        borderRadius,
+        backgroundColor: "#333",
+        overflow: "hidden",
+        marginBottom: 10,
+        ...style,
+      }}
+    >
+      <Animated.View
+        style={{
+          flex: 1,
+          transform: [{ translateX }],
+        }}
+      >
+       <LinearGradient
+  colors={["transparent", "rgba(150,150,150,0.5)", "transparent"]}
+  start={{ x: 0, y: 0 }}
+  end={{ x: 1, y: 0 }}
+  style={{ flex: 1, width: "100%" }}
+/>
+      </Animated.View>
+    </View>
+  );
+};
+
 export default function Dashboard() {
-  // inside Dashboard()
+  const [loading, setLoading] = useState(true);
   const [showOverlay, setShowOverlay] = useState(false);
-  const router = useRouter();
   const [student, setStudent] = useState<any>(null);
   const [courses, setCourses] = useState<any[]>([]);
   const [deadlines, setDeadlines] = useState<any[]>([]);
@@ -32,13 +93,14 @@ export default function Dashboard() {
   const [behaviour, setBehaviour] = useState<any>(null);
   const [performance, setPerformance] = useState<any>(null);
   const [exams, setExams] = useState<any>(null);
-
-  // 🔥 ACTIVE TAB STATE
-  const [activeTab, setActiveTab] = useState("home");
-
-  // update state for new JSON structure
   const [articles, setArticles] = useState<any[]>([]);
   const [news, setNews] = useState<any[]>([]);
+    // 🔥 ACTIVE TAB STATE
+  const [activeTab, setActiveTab] = useState("home");
+  const [bellCount, setBellCount] = useState(messages.length + articles.length);
+
+
+  const router = useRouter();
 
   // 🔥 HEADER SLIDE ANIMATION
   const headerAnim = useRef(new Animated.Value(-120)).current; // starts off-screen
@@ -56,6 +118,10 @@ export default function Dashboard() {
       useNativeDriver: true,
     }).start();
   }, []);
+  
+  useEffect(() => {
+  setBellCount(messages.length + articles.length);
+}, [messages, articles]);
 
   // Animate banner
   useEffect(() => {
@@ -73,7 +139,11 @@ export default function Dashboard() {
       useNativeDriver: true,
     }).start();
   }, []);
-  
+
+
+
+
+
 
 useEffect(() => {
   async function fetchAnnouncements() {
@@ -159,9 +229,11 @@ useEffect(() => {
     setBehaviour(data.behaviour);
     setPerformance(data.performance);
     setExams(data.exams);
+    setLoading(false); // ✅ data loaded
 
   } catch (err) {
     console.log("Fetch error:", err);
+    setLoading(false); // stop loading even on error
   }
 }
 
@@ -183,77 +255,274 @@ const completionStats =
     label: item.subject,
     value: item.completion_rate != null ? Number(item.completion_rate) : 0,
   })) || [];
+  
+  // Fonts
+const [fontsLoaded] = useFonts({
+  Sacramento_400Regular,
+});
+
+if (!fontsLoaded) {
+  return null; // safe: now hooks have already been declared
+}
+
+  if (loading) {
+  return (
+    <ScrollView contentContainerStyle={{ padding: 20, backgroundColor: "#000" }}>
+      {/* Header */}
+      <SkeletonShimmer width={120} height={20} /> 
+      <SkeletonShimmer width={50} height={50} borderRadius={25} />
+
+      {/* Profile Strip */}
+      <SkeletonShimmer width="100%" height={80} borderRadius={12} />
+
+      {/* Banners */}
+      <SkeletonShimmer width="100%" height={150} borderRadius={18} />
+
+{/* Course Pills */}
+{[1, 2, 3].map((i) => (
+  <SkeletonShimmer
+    key={i}
+    width="60%"
+    height={50}
+    borderRadius={25}
+    style={{ alignSelf: "flex-end", marginBottom: 10 }} // ✅ pushes it to the right
+  />
+))}
+
+      {/* Cards */}
+      {[1,2,3].map(i => (
+        <SkeletonShimmer key={i} width="100%" height={180} borderRadius={15} />
+      ))}
+    </ScrollView>
+  );
+}
 
   return (
     <SafeAreaView style={styles.container}>
+        
       {/* ===== FIXED HEADER ===== */}
-      <Animated.View style={[styles.header, { transform: [{ translateY: headerAnim }] }]}>
-        <View style={styles.logo}>
-          <Text style={{ fontWeight: "800", color: "#fff" }}>IBC</Text>
+<Animated.View style={[styles.header, { transform: [{ translateY: headerAnim }] }]}>
+  <View style={{ flexDirection: "row", alignItems: "center", flex: 1 }}>
+    {/* Logo */}
+    <Image
+      source={{ uri: "https://jstack-sigma.vercel.app/imperialbc/react-native-app/ibc-logo.png" }}
+      style={{ width: 70, height: 70 }}
+      resizeMode="contain"
+    />
+
+    <View style={{ marginLeft: -5 }}>
+      <Text style={styles.headerTitle}>Imperial Boosters College</Text>
+      <Text style={styles.headerSub}>Student Dashboard</Text>
+    </View>
+
+    {/* Spacer */}
+    <View style={{ flex: 1 }} />
+
+    {/* Bell */}
+    <TouchableOpacity
+      style={{ padding: 8 }}
+      onPress={() => {
+        console.log("Bell clicked!");
+        router.push("/messages");
+        setBellCount(0);
+      }}
+    >
+      <FontAwesome name="bell" size={22} color="#8B7355" />
+      {bellCount > 0 && (
+        <View style={styles.bellBadge}>
+          <Text style={styles.bellBadgeText}>{bellCount}</Text>
         </View>
+      )}
+    </TouchableOpacity>
+  </View>
+</Animated.View>
+  
 
-        <View style={styles.headerText}>
-          <Text style={styles.headerTitle}>Imperial Boosters College</Text>
-          <Text style={styles.headerSub}>Student Portal</Text>
-        </View>
+      
+{/* ===== PROFILE STRIP ===== */}
+<View style={styles.profileStrip}>
+  <Video
+    source={{ uri: "https://jstack-sigma.vercel.app/imperialbc/course_registration.mp4" }}
+    style={StyleSheet.absoluteFill} // fills the container
+    resizeMode="cover"
+    isLooping
+    isMuted
+    shouldPlay
+  />
+  <View style={{ ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.60)' }} />
 
-        {/* THIS IS THE BELL */}
-        <TouchableOpacity style={styles.bell}>
-          <FontAwesome name="bell" size={22} color="#8B7355" />
-        </TouchableOpacity>
-      </Animated.View>
+  {/* LEFT ICONS */}
+  <View style={styles.profileLeft}>
+    <TouchableOpacity style={styles.iconCircle}>
+      <FontAwesome name="search" size={12} color="#111" />
+    </TouchableOpacity>
 
-      {/* Welcome Banner */}
-      <Animated.View
+    <TouchableOpacity style={styles.iconCircle}>
+      <FontAwesome name="ellipsis-h" size={12} color="#111" />
+    </TouchableOpacity>
+  </View>
+
+  {/* RIGHT AVATAR + TEXT */}
+  <View style={styles.profileRight}>
+<Image
+  source={{
+    uri: "https://jstack-sigma.vercel.app/imperialbc/react-native-app/ibc-logo.png",
+  }}
+  style={styles.avatar} // make sure width & height are set
+  resizeMode="cover"     // or "contain", depending on how you want it to display
+/>
+
+    <Text style={styles.helloText}>Hello,</Text>
+    <Text style={styles.nameText}>{student?.full_name}</Text>
+  </View>
+</View>
+
+{/* ===== MY CUSTOM SYLLABUS ===== */}
+<View style={{ marginTop: 20 }}>
+  <Text
+    style={{
+      fontSize: 35,
+      color: "#fff",
+      marginBottom: 10,
+      fontFamily: "Sacramento_400Regular", // 🎯 Sacramento cursive font
+    }}
+  >
+    My Custom Syllabus
+  </Text>
+
+  {/* SyllabusTicker Component */}
+  <SyllabusTicker courses={courses} />
+</View>
+
+      <View style={{ height: 20 }} />
+
+
+      {/* ===== SCROLLABLE CONTENT ===== */}
+<Animated.View
+  style={{
+    transform: [{ translateY: backdropAnim }],
+    flex: 1,
+  }}
+>
+  <ImageBackground
+    source={{ uri: "https://jstack-sigma.vercel.app/imperialbc/react-native-app/dashboardbg.jpg" }}
+    style={{ flex: 1 }}
+    resizeMode="cover"
+  >
+    <View style={{ ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.55)' }} />
+    
+    <ScrollView contentContainerStyle={styles.scroll}>
+          
+                {/* spacing for banner */}
+      <View style={{ height: 20 }} />
+          
+          
+
+  {/* Pure banner */}
+<Animated.View
+  style={{
+    transform: [{ translateX: bannerAnim }],
+    marginHorizontal: 0,
+    marginVertical: 10,
+    borderRadius: 18,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 6,
+    elevation: 6,
+    overflow: "hidden", // 🔥 important for image clipping
+  }}
+>
+  {/* CARD BACKGROUND IMAGE */}
+  <ImageBackground
+    source={{ uri: "https://jstack-sigma.vercel.app/imperialbc/react-native-app/dashboardbanner.jpg" }}
+    resizeMode="cover"
+    style={{ width: "100%" }}
+  >
+    {/* DARK OVERLAY FOR IMAGE (optional but recommended) */}
+    <View
+      style={{
+        backgroundColor: "rgba(0,0,0,0.50)",
+        paddingHorizontal: 16,
+        paddingTop: 30,   // big space for Tests
+        paddingBottom: 16,
+      }}
+    >
+      {/* TESTS */}
+<View
+  style={{
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    marginBottom: 12,
+  }}
+>
+  {/* LEFT TEXTS */}
+  <View style={{ flex: 1, paddingRight: 10 }}>
+    <Text
+      style={{
+        fontSize: 18,
+        fontWeight: "700",
+        color: "#fff",
+        marginBottom: 6,
+      }}
+    >
+      Spatial Aptitude's
+    </Text>
+
+    <Text style={{ color: "#e6d8c8", fontSize: 13, marginBottom: 2 }}>
+      Visualization, transformation, and analysis of shapes in space
+    </Text>
+
+    <Text style={{ color: "#cbbba8", fontSize: 12 }}>
+      Build your academic space 
+    </Text>
+  </View>
+
+  {/* RIGHT ICON */}
+  <TouchableOpacity>
+    <FontAwesome name="ellipsis-h" size={18} color="#f3eadf" />
+  </TouchableOpacity>
+</View>
+
+      {/* TRANSPARENT BANNER WITH DARK BACKDROP */}
+      <View
         style={{
-          transform: [{ translateX: bannerAnim }],
-          marginHorizontal: 20,
-          marginTop: 20,
+          borderRadius: 14,
+          overflow: "hidden",
         }}
       >
-        <LinearGradient
-          colors={["#6f4a2d", "#2b1a10"]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={{
-            padding: 20,
-            borderRadius: 15,
-            shadowColor: "#000",
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: 0.3,
-            shadowRadius: 5,
-            elevation: 5,
-          }}
-        >
-          <Text style={styles.bannerTitle}>
-            Welcome back, {student?.full_name}
-          </Text>
+        {/* BACKDROP FILTER EFFECT */}
+        <View
+  style={{
+    backgroundColor: "rgba(0, 0, 0, 0.45)",
+    padding: 20,
+    borderRadius: 14, // keep it soft
+    shadowColor: "#6f4a2d",
+shadowOpacity: 0.25,
+shadowRadius: 6,
+elevation: 4,
+  }}
+>
           <Text style={styles.bannerText}>
             You have • {articles.length} new announcements •{" "}
             {deadlines.length} upcoming deadlines •{" "}
             {messages.length} total messages
           </Text>
-          <Text style={styles.itemText}>Mode Of Study: {student?.mode}</Text>
-          <Text style={[styles.itemText, { alignSelf: "flex-end" }]}>
-            Session: {student?.session_year}
-          </Text>
-          <Text style={[styles.itemText, { alignSelf: "flex-end" }]}>
-            Enrolled Status / Date: {student?.status} • {student?.date}
-          </Text>
-        </LinearGradient>
-      </Animated.View>
 
-      {/* spacing for banner */}
-      <View style={{ height: 0 }} />
+          <Text style={styles.itemText}>
+            Mode Of Study: {student?.mode}
+          </Text>
+        </View>
+      </View>
+    </View>
+  </ImageBackground>
+</Animated.View>
 
-      {/* ===== SCROLLABLE CONTENT ===== */}
-      <Animated.View
-        style={[
-          styles.backdropContainer,
-          { transform: [{ translateY: backdropAnim }] }
-        ]}
-      >
-        <ScrollView contentContainerStyle={styles.scroll}>
+
+                {/* spacing for banner */}
+      <View style={{ height: 20 }} />
+
 
           {/* Student Info */}
           <View style={styles.card}>
@@ -270,22 +539,22 @@ const completionStats =
           </View>
 
           {/* Courses */}
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Current Courses</Text>
-            {courses.length ? (
-              courses.map((c, i) => (
-                <View key={i} style={styles.item}>
-                  <Text style={styles.itemTitle}>{c.course_name}</Text>
-                  <Text style={styles.itemText}>{c.course_description}</Text>
-                  <Text style={styles.itemText}>Credits: {c.course_credits}</Text>
-                  <Text style={styles.itemText}>Lecturer: {c.lecturer}</Text>
-                  <Text style={styles.itemText}>Period: {c.period}</Text>
-                </View>
-              ))
-            ) : (
-              <Text style={styles.empty}>No courses found</Text>
-            )}
-          </View>
+<View style={{ marginVertical: 10 }}>
+  <Text style={styles.sectionHeaderText}>My Courses</Text>
+  {courses.length ? (
+    courses.map((c, i) => (
+      <View key={i} style={styles.coursePill}>
+        <Text style={styles.courseName}>{c.course_name}</Text>
+        <Text style={styles.courseText}>{c.course_description}</Text>
+        <Text style={styles.courseText}>Credits: {c.course_credits}</Text>
+        <Text style={styles.courseText}>Lecturer: {c.lecturer}</Text>
+        <Text style={styles.courseText}>Period: {c.period}</Text>
+      </View>
+    ))
+  ) : (
+    <Text style={styles.empty}>No courses found</Text>
+  )}
+</View>
 
           {/* Academic Performance */}
           <View style={styles.card}>
@@ -388,7 +657,7 @@ const completionStats =
             <View style={styles.quickGrid}>
               <TouchableOpacity
                 style={styles.quickBox}
-                onPress={() => router.push("/course")}
+                onPress={() => router.push("/courses")}
               >
                 <FontAwesome name="pencil" size={20} color="#f3eadf" />
                 <Text style={styles.quickText}>Course Registration</Text>
@@ -523,77 +792,93 @@ const completionStats =
 
           {/* spacing for footer */}
           <View style={{ height: 120 }} />
-        </ScrollView>
-      </Animated.View>
+    </ScrollView>
+  </ImageBackground>
+</Animated.View>
 
-      {/* ===== FIXED ISLAND SHAPE FOOTER ===== */}
-      <View style={styles.islandFooter}>
-        <TouchableOpacity
-          style={[
-            styles.iconWrap,
-            activeTab === "home" ? styles.activeIcon : styles.inactiveIcon,
-          ]}
-          onPress={() => {
-            setActiveTab("home");
-            router.push("/dashboard");
-          }}
-        >
-          <FontAwesome name="home" size={18} color="#111" />
-        </TouchableOpacity>
 
-        <TouchableOpacity
-          style={[
-            styles.iconWrap,
-            activeTab === "courses" ? styles.activeIcon : styles.inactiveIcon,
-          ]}
-          onPress={() => {
-            setActiveTab("courses");
-            router.push("/course");
-          }}
-        >
-          <FontAwesome name="book" size={18} color="#d1d1d1" />
-        </TouchableOpacity>
+{/* MINI CURVED FOOTER */}
+<View
+  style={{
+    position: "absolute",
+    bottom: -10,
+    alignSelf: "center",
+  }}
+>
+<Svg width={180} height={100} viewBox="0 0 160 80">
+  <Path
+    d="M0 80 
+       Q40 80 60 40 
+       Q80 5 100 40 
+       Q120 80 160 80 
+       L160 80 
+       L0 80 Z"
+    fill="rgba(0,0,0,0.70)"
+  />
+</Svg>
 
-        <TouchableOpacity
-          style={[
-            styles.iconWrap,
-            activeTab === "messages" ? styles.activeIcon : styles.inactiveIcon,
-          ]}
-          onPress={() => {
-            setActiveTab("messages");
-            router.push("/messages");
-          }}
-        >
-          <FontAwesome name="envelope" size={18} color="#d1d1d1" />
-        </TouchableOpacity>
+<TouchableOpacity
+  style={{
+    position: "absolute",
+    top: 20,
+    alignSelf: "center",
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: "rgba(0,0,0,0.70)",
+    justifyContent: "center",
+    alignItems: "center",
+    
+    // 🔥 Beige shadow glow
+      shadowColor: "#F5F5DC", // beige
+      shadowOffset: { width: 0, height: 0 },
+      shadowOpacity: 0.9,
+      shadowRadius: 12,
 
-        <TouchableOpacity
-          style={[
-            styles.iconWrap,
-            activeTab === "profile" ? styles.activeIcon : styles.inactiveIcon,
-          ]}
-          onPress={() => {
+      elevation: 12, // Android shadow
+  }}
+  onPress={() => {
             setActiveTab("profile");
             setShowOverlay(true);
           }}
-        >
-          <FontAwesome name="user" size={18} color="#d1d1d1" />
-        </TouchableOpacity>
-      </View>
+>
+        <FontAwesome name="th-large" size={24} color="beige" />
+      </TouchableOpacity>
+    </View>
 
       {showOverlay && (
         <SchoolActionOverlay
           onClose={() => setShowOverlay(false)}
         />
       )}
-    </SafeAreaView>
+        </SafeAreaView>
   );
 }
+
 
 const styles = StyleSheet.create({
   bell: {
     marginLeft: "auto",
   },
+  
+  bellBadge: {
+  position: "absolute",
+  top: -6,
+  right: -6,
+  backgroundColor: "red",
+  width: 18,
+  height: 18,
+  borderRadius: 9,
+  justifyContent: "center",
+  alignItems: "center",
+  zIndex: 10,
+},
+
+bellBadgeText: {
+  color: "#fff",
+  fontSize: 10,
+  fontWeight: "700",
+},
 
   container: { flex: 1, backgroundColor: "#000", },
 
@@ -602,8 +887,8 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: "row",
     gap: 12,
-    padding: 25,
-    marginTop: 30,
+    padding: 15,
+    marginTop: 0,
     alignItems: "center",
     backgroundColor: "#000",
   },
@@ -615,23 +900,66 @@ const styles = StyleSheet.create({
   logo: {
     width: 42,
     height: 42,
-    borderRadius: 21,
-    backgroundColor: "#6f4a2d",
     alignItems: "center",
     justifyContent: "center",
   },
 
   headerTitle: { fontSize: 14, fontWeight: "700", color: "#f3eadf" },
   headerSub: { fontSize: 11, color: "#cbbba8" },
+  
+  /* ===== PROFILE STRIP ===== */
+profileStrip: {
+  flexDirection: "row",
+  justifyContent: "space-between",
+  alignItems: "flex-start",
+  marginHorizontal: 20,
+  marginTop: 0,
+  paddingVertical: 14,
+  paddingHorizontal: 14,
+  borderRadius: 12,
+  overflow: "hidden", // important so video respects rounded corners
+  backgroundColor: "#000", // fallback if video fails
+  position: "relative",
+},
 
-  banner: {
-    backgroundColor: "#8B7355",
-    padding: 20,
-    borderRadius: 15,
-    marginBottom: 20,
-  },
+/* LEFT ICONS */
+profileLeft: {
+  flexDirection: "row",
+  gap: 12,
+},
 
-  bannerTitle: { color: "#fff", fontSize: 18, fontWeight: "700" },
+/* RIGHT AVATAR + TEXT */
+profileRight: {
+  alignItems: "flex-end",
+},
+
+avatar: {
+  width: 48,
+  height: 48,
+  borderRadius: 24,
+  marginBottom: 6,
+},
+
+helloText: {
+  color: "#cbbba8",
+  fontSize: 12,
+},
+
+nameText: {
+  color: "#fff",
+  fontSize: 15,
+  fontWeight: "700",
+},
+
+iconCircle: {
+  width: 28,
+  height: 28,
+  borderRadius: 14,
+  backgroundColor: "beige",
+  justifyContent: "center",
+  alignItems: "center",
+},
+
   bannerText: { color: "#fff", marginTop: 5 },
 
   backdropContainer: {
@@ -644,7 +972,7 @@ const styles = StyleSheet.create({
   },
 
   card: {
-    backgroundColor: "#1A1A1A",
+    backgroundColor: "rgba(0,0,0,0.50)",
     padding: 15,
     borderRadius: 15,
     marginBottom: 20,
@@ -656,6 +984,38 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     marginBottom: 10,
   },
+  
+  coursePill: {
+  backgroundColor: "rgba(0,0,0,0.60)", // dark brown
+  paddingVertical: 12,
+  paddingHorizontal: 16,
+  borderRadius: 25, // pill shape
+  marginBottom: 12,
+  alignSelf: "flex-end",  // right-aligned
+  minWidth: "50%",        // starts from middle
+  maxWidth: "90%",        // optional, doesn't overflow
+},
+
+sectionHeaderText: {
+  fontSize: 22,
+  fontWeight: "700",
+  color: "beige",
+  marginBottom: 12,
+  marginLeft: "50%", // start near middle to match pills
+},
+
+courseName: {
+  color: "#fff",
+  fontWeight: "700",
+  fontSize: 16,
+  marginBottom: 4,
+},
+
+courseText: {
+  color: "#f3eadf",
+  fontSize: 13,
+  marginBottom: 2,
+},
 
   ringRow: {
     flexDirection: "row",
@@ -678,7 +1038,7 @@ const styles = StyleSheet.create({
 
   /* ===== QUICK ACTIONS ===== */
   quickCard: {
-    backgroundColor: "#1A1A1A",
+    backgroundColor: "rgba(0,0,0,0.55)",
     borderRadius: 20,
     padding: 20,
     marginBottom: 20,
@@ -705,7 +1065,7 @@ const styles = StyleSheet.create({
 
   quickBox: {
     width: "48%",
-    backgroundColor: "#2a2a2a",
+    backgroundColor: "#000",
     height: 90,
     borderRadius: 15,
     justifyContent: "center",
@@ -718,37 +1078,5 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "700",
     textAlign: "center",
-  },
-
-  /* ===== ISLAND SHAPE FOOTER ===== */
-  islandFooter: {
-    position: "absolute",
-    bottom: 25,
-    alignSelf: "center",
-    width: screenWidth - 150,
-    height: 55,
-    backgroundColor: "#2b1a10",
-    borderRadius: 35,
-    flexDirection: "row",
-    justifyContent: "space-around",
-    alignItems: "center",
-    elevation: 20,
-  },
-
-  /* ===== ICON WRAPPER ===== */
-  iconWrap: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  activeIcon: {
-    backgroundColor: "beige",
-  },
-
-  inactiveIcon: {
-    backgroundColor: "#3b2416",
   },
 });

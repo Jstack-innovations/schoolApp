@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from "react";  
+import React, { useEffect, useState, useRef } from "react"; 
 import {  
   View,  
   Text,  
@@ -7,7 +7,13 @@ import {
   Dimensions,  
   TouchableOpacity,  
   Animated,  
+  Image,  // 👈 ADD THIS
+  Easing,
 } from "react-native";  
+import SkeletonContent from "react-native-skeleton-content-nonexpo";
+import { ImageBackground } from "react-native";
+import { useFonts, Sacramento_400Regular } from '@expo-google-fonts/sacramento';
+import SyllabusTicker from "../components/SyllabusTicker"; 
 import { WebView } from 'react-native-webview';
 import { Linking } from "react-native";  
 import Modal from "react-native-modal";  
@@ -19,6 +25,59 @@ import SchoolActionOverlay from "../components/SchoolActionOverlay";
   
 const screenWidth = Dimensions.get("window").width;  
 const screenHeight = Dimensions.get("window").height;  
+
+const SkeletonShimmer = ({ width, height, borderRadius = 8, style }) => {
+  const pixelWidth =
+    typeof width === "string" && width.endsWith("%")
+      ? (parseFloat(width) / 100) * screenWidth
+      : width; // convert % to px
+
+  const shimmerAnim = useRef(new Animated.Value(-1)).current;
+
+  useEffect(() => {
+    Animated.loop(
+      Animated.timing(shimmerAnim, {
+        toValue: 1,
+        duration: 1200,
+        easing: Easing.linear,
+        useNativeDriver: true,
+      })
+    ).start();
+  }, []);
+
+  const translateX = shimmerAnim.interpolate({
+    inputRange: [-1, 1],
+    outputRange: [-pixelWidth, pixelWidth],
+  });
+
+  return (
+    <View
+      style={{
+        width: pixelWidth,
+        height,
+        borderRadius,
+        backgroundColor: "#333",
+        overflow: "hidden",
+        marginBottom: 10,
+        ...style,
+      }}
+    >
+      <Animated.View
+        style={{
+          flex: 1,
+          transform: [{ translateX }],
+        }}
+      >
+       <LinearGradient
+  colors={["transparent", "rgba(150,150,150,0.5)", "transparent"]}
+  start={{ x: 0, y: 0 }}
+  end={{ x: 1, y: 0 }}
+  style={{ flex: 1, width: "100%" }}
+/>
+      </Animated.View>
+    </View>
+  );
+};
   
 export default function Courses() {  
   const router = useRouter();
@@ -27,6 +86,7 @@ export default function Courses() {
 
 // ===== STATE =====  
 // Remove all TypeScript annotations
+const [loading, setLoading] = useState(true);
 const [refreshKey, setRefreshKey] = useState(0);
 const [showLimitModal, setShowLimitModal] = useState(false);
 const [activeCourseId, setActiveCourseId] = useState(null);
@@ -41,20 +101,19 @@ const [student, setStudent] = useState(null);
 const [courses, setCourses] = useState([]);
 const [registrationCourses, setRegistrationCourses] = useState([]);
 const [showAssignmentsOverlay, setShowAssignmentsOverlay] = useState(false);
+const [showFooter, setShowFooter] = useState(true);
 const assignmentsOverlayAnim = useRef(new Animated.Value(screenHeight)).current;
   const [showOverlay, setShowOverlay] = useState(false);  
-  const [showCoursesOverlay, setShowCoursesOverlay] = useState(false);  
+  
   const [showRegistrationOverlay, setShowRegistrationOverlay] = useState(false); 
   const [showMaterialsOverlay, setShowMaterialsOverlay] = useState(false);
 const [showAcademicPlanningOverlay, setShowAcademicPlanningOverlay] = useState(false);
-const [showClassScheduleOverlay, setShowClassScheduleOverlay] = useState(false);
-
 const materialsOverlayAnim = useRef(new Animated.Value(screenHeight)).current;
 const academicPlanningOverlayAnim = useRef(new Animated.Value(screenHeight)).current;
-const classScheduleOverlayAnim = useRef(new Animated.Value(screenHeight)).current;
   const overlayAnim = useRef(new Animated.Value(screenHeight)).current;  
   const registrationOverlayAnim = useRef(new Animated.Value(screenHeight)).current;  
-  const [isAnimating, setIsAnimating] = useState(false);  
+  const [isAnimating, setIsAnimating] = useState(false);
+  
   
   
   async function fetchAssignment(studentId, assignmentId) {
@@ -138,8 +197,7 @@ const hideAssignmentsOverlay = () => {
 
 
   const headerAnim = useRef(new Animated.Value(-120)).current;  
-  const bannerAnim = useRef(new Animated.Value(screenWidth)).current;  
-  const backdropAnim = useRef(new Animated.Value(300)).current;  
+  const footerAnim = useRef(new Animated.Value(0)).current;
   
   async function fetchRegistrationCourses() {
   try {
@@ -186,6 +244,9 @@ const hideAssignmentsOverlay = () => {
 
   } catch (err) {
     console.log("Fetch dashboard error:", err);
+  } finally {
+    // ✅ STOP LOADING no matter what
+    setLoading(false);
   }
 }
 
@@ -193,8 +254,6 @@ const hideAssignmentsOverlay = () => {
 useEffect(() => {  
     // Animate header, banner, backdrop  
     Animated.timing(headerAnim, { toValue: 0, duration: 500, useNativeDriver: true }).start();  
-    Animated.timing(bannerAnim, { toValue: 0, duration: 600, useNativeDriver: true }).start();  
-    Animated.timing(backdropAnim, { toValue: 0, duration: 600, useNativeDriver: true }).start();  
     fetchStudentAndCourses();  
     fetchRegistrationCourses();  
   }, [refreshKey]);  
@@ -325,8 +384,7 @@ const getCourseName = (courseId: number) => {
     if (isAnimating) return;  
     setIsAnimating(true);  
     Animated.timing(overlayAnim, { toValue: screenHeight, duration: 300, useNativeDriver: false }).start(() => {  
-      setShowCoursesOverlay(false);  
-      setIsAnimating(false);  
+      
     });  
   };  
   
@@ -386,142 +444,254 @@ const hideAcademicPlanningOverlayFunc = () => {
   }).start(() => setShowAcademicPlanningOverlay(false));
 };
 
-// Class Schedule
-const showClassScheduleOverlayFunc = () => {
-  setShowClassScheduleOverlay(true);
-  classScheduleOverlayAnim.setValue(screenHeight);
-  Animated.timing(classScheduleOverlayAnim, {
-    toValue: screenHeight * 0.2,
+const hideFooter = () => {
+  Animated.timing(footerAnim, {
+    toValue: 300, // slide down
     duration: 400,
-    useNativeDriver: false,
-  }).start();
+    useNativeDriver: true,
+  }).start(() => setShowFooter(false));
 };
 
-const hideClassScheduleOverlayFunc = () => {
-  Animated.timing(classScheduleOverlayAnim, {
-    toValue: screenHeight,
-    duration: 300,
-    useNativeDriver: false,
-  }).start(() => setShowClassScheduleOverlay(false));
-};
+  const [fontsLoaded] = useFonts({
+    Sacramento_400Regular,
+  });
+
+  if (!fontsLoaded) {
+    return null;
+  }
   
   
-  return (  
+  if (loading) {
+  return (
+    <ScrollView contentContainerStyle={{ padding: 20, backgroundColor: "#000" }}>
+      {/* Header */}
+      <SkeletonShimmer width={120} height={20} /> 
+      <SkeletonShimmer width={50} height={50} borderRadius={25} />
+
+      {/* Profile Strip */}
+      <SkeletonShimmer width="100%" height={80} borderRadius={12} />
+
+      {/* Banners */}
+      <SkeletonShimmer width="100%" height={150} borderRadius={18} />
+
+{/* Course Pills */}
+{[1, 2, 3, 4, 5].map((i) => (
+  <SkeletonShimmer
+    key={i}
+    width="70%"
+    height={70}
+    borderRadius={40}
+    style={{ alignSelf: "flex-end", marginBottom: 10 }} // ✅ pushes it to the right
+  />
+))}
+
+      {/* Cards */}
+      {[1, 2].map(i => (
+        <SkeletonShimmer key={i} width="100%" height={180} borderRadius={15} />
+      ))}
+    </ScrollView>
+  );
+}
+
+  return (
     <SafeAreaView style={styles.container}>  
+    
+    {/* ACTION BAR */}
+<View style={styles.actionBar}>
+  {/* Back Button */}
+  <TouchableOpacity style={styles.iconCircle} onPress={() => router.back()}>
+    <FontAwesome name="arrow-left" size={18} color="#f3eadf" />
+  </TouchableOpacity>
+
+  <View style={styles.rightActions}>
+    {/* Share */}
+    <TouchableOpacity style={[styles.iconCircle, { marginRight: 12 }]}>
+      <FontAwesome name="share-alt" size={16} color="#f3eadf" />
+    </TouchableOpacity>
+
+    {/* More */}
+    <TouchableOpacity style={styles.iconCircle}>
+      <FontAwesome name="ellipsis-v" size={16} color="#f3eadf" />
+    </TouchableOpacity>
+  </View>
+</View>
+
       {/* HEADER */}  
       <Animated.View style={[styles.header, { transform: [{ translateY: headerAnim }] }]}>  
-        <View style={styles.logo}><Text style={{ fontWeight: "800", color: "#fff" }}>IBC</Text></View>  
-        <View style={styles.headerText}>  
-          <Text style={styles.headerTitle}>Imperial Boosters College</Text>  
-          <Text style={styles.headerSub}>Student Portal</Text>  
-        </View>  
+       {/* HEADER */}
+<View style={styles.header}>
+  <View style={styles.logo}>
+    <Image
+      source={{ uri: "https://jstack-sigma.vercel.app/imperialbc/react-native-app/ibc-logo.png" }}
+      style={{ width: 70, height: 70 }} // adjust size as needed
+      resizeMode="contain"
+    />
+  </View>
+  <View>
+    <Text style={styles.headerTitle}>Imperial Boosters College</Text>
+    <Text style={styles.headerSub}>Student Courses</Text>
+  </View>
+</View>
         <TouchableOpacity style={styles.bell}><FontAwesome name="bell" size={22} color="#8B7355" /></TouchableOpacity>  
-      </Animated.View>  
-  
-      {/* BANNER */}  
-      <Animated.View style={{ transform: [{ translateX: bannerAnim }], marginHorizontal: 20, marginTop: 20 }}>  
-        <LinearGradient colors={["#6f4a2d", "#2b1a10"]} style={styles.bannerBox}>  
-          <Text style={styles.bannerTitle}>Courses – {student?.full_name}</Text> 
-          <Text style={styles.bannerText}>- {student?.student_id}</Text>  
-          <Text style={styles.bannerText}>– {student?.departmental_id}</Text>  
-          <Text style={styles.bannerText}>– {student?.faculty}</Text>  
-          <Text style={styles.bannerText}>Manage your courses, materials & assignments</Text>  
-        </LinearGradient>  
-      </Animated.View>  
-  
-      {/* BACKDROP CONTENT */}  
-      <Animated.View key={refreshKey} style={[styles.backdropContainer, { transform: [{ translateY: backdropAnim }] }]}>  
-        <ScrollView contentContainerStyle={styles.scroll}>  
-          <View style={styles.card}>  
-            <Text style={styles.cardTitle}>Courses</Text>  
-  
-            <TouchableOpacity style={styles.courseItem} onPress={showOverlayFunc}>  
-              <FontAwesome name="book" size={20} color="#d6a86a" />  
-              <Text style={styles.courseText}>View Courses</Text>  
-            </TouchableOpacity>  
-  
-            <TouchableOpacity style={styles.courseItem} onPress={showRegistrationOverlayFunc}>  
-              <FontAwesome name="pencil" size={20} color="#d6a86a" />  
-              <Text style={styles.courseText}>Course Registration</Text>  
-            </TouchableOpacity>  
-  
-         {/* Materials */}
-<TouchableOpacity
-  style={styles.courseItem}
-  onPress={showMaterialsOverlayFunc} // define overlay or navigation
->
-  <FontAwesome name="folder-open" size={20} color="#d6a86a" />
-  <Text style={styles.courseText}>Materials</Text>
-</TouchableOpacity>
+      </Animated.View> 
+      
 
-{/* Academic Planning */}
-<TouchableOpacity
-  style={styles.courseItem}
-  onPress={showAcademicPlanningOverlayFunc} // define this function
+  <ScrollView contentContainerStyle={styles.scroll}>
+    
+          {/* BACKDROP CONTENT */}  
+<ImageBackground
+  source={{ uri: "https://jstack-sigma.vercel.app/imperialbc/science.jpg" }}
+  style={styles.bgImage}
+  imageStyle={styles.bgImageRadius}   // 👈 important
+  resizeMode="cover"
 >
-  <FontAwesome name="calendar" size={20} color="#d6a86a" />
-  <Text style={styles.courseText}>Academic Planning</Text>
-</TouchableOpacity>
+        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.50)" }}>
 
-{/* Class Schedule */}
+{/* PAGE TITLE SECTION */}
+<View style={styles.pageTitleContainer}>
+  <Text style={styles.pageSubtitle}>Lectures</Text>
+  <Text style={styles.pageTitle}>Spatial Attitude</Text>
+</View>
+</View>
+</ImageBackground>
+
+
+{/* ===== MY CUSTOM SYLLABUS ===== */}
+<View style={{ marginTop: 20 }}>
+  <Text
+    style={{
+      fontSize: 35,
+      color: "#fff",
+      marginBottom: 10,
+      fontFamily: "Sacramento_400Regular", // 🎯 Sacramento cursive font
+    }}
+  >
+    My Enrolled Courses
+  </Text>
+
+  {/* SyllabusTicker Component */}
+  <SyllabusTicker courses={courses} />
+</View>
+<View style={{height:30}}/>
+          
+          
+{/* ===== STUDENT COURSES VERTICAL PILLS ===== */}
+<View style={styles.coursesPillsContainer}>
+  {courses.length === 0 ? (
+    <Text style={{ color: "#888", marginBottom: 15 }}>
+      No courses enrolled yet.
+    </Text>
+  ) : (
+    <View style={styles.verticalPillsWrapper}>
+      {courses.map((course, index) => {
+        // pick colors for pills
+        const colors = ["#6f4a2d", "#d6a86a", "#f3eadf", "#8B7355", "#bfa16a"];
+        const bgColor = colors[index % colors.length];
+
+        return (
+          <View
+            key={course.id}
+            style={[styles.coursePillVertical, { backgroundColor: bgColor }]}
+          >
+            <Text style={styles.coursePillTitle}>{course.course_name}</Text>
+            <Text style={styles.coursePillInfo}>
+              {course.course_credits} credits • {course.period} • {course.lecturer}
+            </Text>
+            <Text style={styles.coursePillDesc}>{course.course_description}</Text>
+          </View>
+        );
+      })}
+    </View>
+  )}
+</View>
+
+
+
+          <View style={styles.card}>
+  <Text style={styles.cardTitle}>Quick Actions</Text>
+
+  <View style={styles.buttonsRow}>
+    <TouchableOpacity style={styles.courseItemHalf} onPress={showRegistrationOverlayFunc}>
+      <FontAwesome name="pencil" size={20} color="#d6a86a" />
+      <Text style={styles.courseText}>Course Registration</Text>
+    </TouchableOpacity>
+
+    <TouchableOpacity style={styles.courseItemHalf} onPress={showMaterialsOverlayFunc}>
+      <FontAwesome name="folder-open" size={20} color="#d6a86a" />
+      <Text style={styles.courseText}>Materials</Text>
+    </TouchableOpacity>
+
+    <TouchableOpacity style={styles.courseItemHalf} onPress={showAcademicPlanningOverlayFunc}>
+      <FontAwesome name="calendar" size={20} color="#d6a86a" />
+      <Text style={styles.courseText}>Academic Planning</Text>
+    </TouchableOpacity>
+    
 <TouchableOpacity
-  style={styles.courseItem}
-  onPress={showClassScheduleOverlayFunc} // define this function
+  style={styles.courseItemHalf}
+  onPress={() => router.push("/timetable")}
 >
   <FontAwesome name="list" size={20} color="#d6a86a" />
   <Text style={styles.courseText}>Class Schedule</Text>
 </TouchableOpacity>
+
+    <TouchableOpacity style={styles.courseItemHalf} onPress={handleAssignmentsClick}>
+      <FontAwesome name="tasks" size={20} color="#d6a86a" />
+      <Text style={styles.courseText}>Assignments</Text>
+    </TouchableOpacity>
+  </View>
+</View>
+          <View style={{ height: 220 }} />  
+  </ScrollView>
   
-            <TouchableOpacity style={styles.courseItem} onPress={handleAssignmentsClick}>  
-              <FontAwesome name="tasks" size={20} color="#d6a86a" />  
-              <Text style={styles.courseText}>Assignments</Text>  
-            </TouchableOpacity>  
-          </View>  
-          <View style={{ height: 120 }} />  
-        </ScrollView>  
-      </Animated.View>  
-  
-      {/* FOOTER */}  
-      <View style={styles.islandFooter}>  
-        <TouchableOpacity style={styles.iconWrap} onPress={() => router.push("/dashboard")}>  
-          <FontAwesome name="home" size={18} color="#d1d1d1" />  
-        </TouchableOpacity>  
-  
-        <TouchableOpacity style={styles.iconWrap} onPress={() => setRefreshKey(prev => prev + 1)}>  
-          <FontAwesome name="refresh" size={18} color="#d1d1d1" />  
-        </TouchableOpacity>  
-  
-        <TouchableOpacity style={styles.iconWrap} onPress={() => setShowOverlay(true)}>  
-          <FontAwesome name="user" size={18} color="#d1d1d1" />  
-        </TouchableOpacity>  
-      </View>  
+
+      
+      
+      
+{showFooter && (
+  <Animated.View
+    style={[
+      styles.footer,
+      { transform: [{ translateY: footerAnim }] },
+    ]}
+  >
+
+    {/* X Button */}
+    <TouchableOpacity style={styles.closeBtn} onPress={hideFooter}>
+      <FontAwesome name="close" size={18} color="#fff" />
+    </TouchableOpacity>
+
+    {/* Left Content */}
+    <View style={styles.footerContent}>
+      <Text style={styles.progressTitle}>Your Progress</Text>
+      <Text style={styles.progressPercent}>72%</Text>
+      <Text style={styles.progressSub}>
+        (The sky is the starting point of every schoolar)
+      </Text>
+    </View>
+
+    {/* Paper Plane */}
+    <View style={styles.sendCircle}>
+      <FontAwesome name="paper-plane" size={18} color="peru" />
+    </View>
+
+    {/* Image */}
+    <Image
+      source={{ uri: "https://jstack-sigma.vercel.app/imperialbc/react-native-app/coursesfooter.png" }}
+      style={styles.footerImage}
+      resizeMode="contain"
+    />
+
+  </Animated.View>
+)}
   
       {showOverlay && <SchoolActionOverlay onClose={() => setShowOverlay(false)} />}  
   
-      {/* COURSES OVERLAY */}  
-      {showCoursesOverlay && (  
-        <Animated.View style={[styles.overlayContainer, { transform: [{ translateY: overlayAnim }] }]} pointerEvents={isAnimating ? "none" : "auto"}>  
-          <View style={styles.overlayHeader}>  
-            <Text style={styles.overlayTitle}>Your Courses</Text>  
-            <TouchableOpacity onPress={hideOverlay}><FontAwesome name="close" size={30} color="#fff" /></TouchableOpacity>  
-          </View>  
-          <ScrollView contentContainerStyle={{ padding: 20 }}>  
-            {courses.map(course => (  
-              <View key={course.id} style={styles.overlayCourseItem}>  
-                <Text style={styles.overlayCourseTitle}>{course.course_name}</Text>  
-                <Text style={styles.overlayCourseInfo}>{course.course_credits} credits • {course.period} • {course.lecturer}</Text>  
-                <Text style={styles.overlayCourseDesc}>{course.course_description}</Text>  
-              </View>  
-            ))}  
-          </ScrollView>  
-        </Animated.View>  
-      )}  
-  
+
       {/* REGISTRATION OVERLAY */}  
       {showRegistrationOverlay && (  
         <Animated.View style={[styles.overlayContainer, { transform: [{ translateY: registrationOverlayAnim }] }]}>  
           <View style={styles.overlayHeader}>  
-            <Text style={styles.overlayTitle}>Course Registration</Text>  
+            <Text style={styles.overlayTitle}>Register a New Course</Text>  
             <TouchableOpacity onPress={hideRegistrationOverlay}><FontAwesome name="close" size={30} color="#fff" /></TouchableOpacity>  
           </View>  
             
@@ -720,33 +890,6 @@ const hideClassScheduleOverlayFunc = () => {
     />
   </Animated.View>
 )}
-
-{/* CLASS SCHEDULE OVERLAY */}
-{showClassScheduleOverlay && (
-  <Animated.View
-    style={[styles.overlayContainer, { transform: [{ translateY: classScheduleOverlayAnim }] }]}
-  >
-    <View style={styles.overlayHeader}>
-      <Text style={styles.overlayTitle}>Class Schedule</Text>
-<TouchableOpacity onPress={hideClassScheduleOverlayFunc}>
-  <FontAwesome name="close" size={30} color="#fff" />
-</TouchableOpacity>
-    </View>
-
-    <WebView
-      source={{ uri: 'https://wealthbridges.online/HOME/app_class_schedule.php' }} // replace with your PHP page URL
-      style={{ flex: 1, borderRadius: 12, overflow: 'hidden' }}
-      javaScriptEnabled
-      domStorageEnabled
-      startInLoadingState
-    />
-    
-  </Animated.View>
-)}
-
-
-  
-  
   
     </SafeAreaView>  
   );  
@@ -756,22 +899,185 @@ const hideClassScheduleOverlayFunc = () => {
 const styles = StyleSheet.create({  
   container: { flex: 1, backgroundColor: "#000" },  
   scroll: { padding: 20 },  
-  header: { flexDirection: "row", gap: 12, padding: 25, marginTop: 30, alignItems: "center", backgroundColor: "#000" },  
+  header: { flexDirection: "row", gap: 12, padding: 15, marginTop: -10, alignItems: "center", },  
   headerText: { flex: 1 },  
-  logo: { width: 42, height: 42, borderRadius: 21, backgroundColor: "#6f4a2d", alignItems: "center", justifyContent: "center" },  
+  logo: { width: 42, height: 42,  alignItems: "center", justifyContent: "center" },  
   headerTitle: { fontSize: 14, fontWeight: "700", color: "#f3eadf" },  
   headerSub: { fontSize: 11, color: "#cbbba8" },  
   bell: { marginLeft: "auto" },  
-  bannerBox: { padding: 20, borderRadius: 15, shadowColor: "#000", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 5, elevation: 5 },  
-  bannerTitle: { color: "#fff", fontSize: 18, fontWeight: "700" },  
-  bannerText: { color: "#fff", marginTop: 5 },  
-  backdropContainer: { flex: 1, backgroundColor: "rgba(0,0,0,0.4)", marginTop: -40, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 70 },  
-  card: { backgroundColor: "#1A1A1A", padding: 15, borderRadius: 15, marginBottom: 20 },  
+  bgImage: {
+  flex: 1,
+  borderTopLeftRadius: 50,
+  borderTopRightRadius: 50,
+  overflow: "hidden",   // 👈 THIS makes the curve visible
+},
+
+bgImageRadius: {
+  borderTopLeftRadius: 30,
+  borderTopRightRadius: 30,
+  borderBottomLeftRadius: 30,
+  borderBottomRightRadius: 30,
+},
+  actionBar: {
+  flexDirection: "row",
+  justifyContent: "space-between",
+  alignItems: "center",
+  paddingHorizontal: 60,
+  marginTop: 20,
+},
+
+rightActions: {
+  flexDirection: "row",
+  alignItems: "center",
+},
+iconCircle: {
+  width: 38,
+  height: 38,
+  borderRadius: 19,
+  backgroundColor: "#2a2a2a",
+  justifyContent: "center",
+  alignItems: "center",
+},
+pageTitleContainer: {
+  paddingHorizontal: 20,
+  marginTop: 15,
+  marginBottom: 50,   // 👈 this adds space below
+},
+
+pageSubtitle: {
+  color: "#cbbba8",
+  fontSize: 13,
+  marginBottom: 4,
+},
+
+pageTitle: {
+  color: "#f3eadf",
+  fontSize: 30,
+  fontWeight: "800",
+},
+  
+  coursesPillsContainer: {
+  paddingHorizontal: 20,
+  marginBottom: 30,
+},
+
+verticalPillsWrapper: {
+  flexDirection: "column",
+  gap: 15, // space between pills vertically
+},
+
+coursePillVertical: {
+  paddingVertical: 15,
+  paddingHorizontal: 30,
+  borderRadius: 50, // pill shape
+  marginVertical: 5,
+},
+
+coursePillTitle: {
+  color: "#fff",
+  fontWeight: "800",
+  fontSize: 16,
+  marginBottom: 4,
+},
+
+coursePillInfo: {
+  color: "#000",
+  fontSize: 12,
+  marginBottom: 6,
+},
+
+coursePillDesc: {
+  color: "#111",
+  fontSize: 12,
+  lineHeight: 16,
+},
+  card: { backgroundColor: "rgba(60, 40, 20, 0.50)", padding: 15, borderRadius: 15, marginBottom: 20 },  
+  buttonsRow: {
+  flexDirection: "row",
+  flexWrap: "wrap",
+  justifyContent: "space-between", // spreads them evenly
+  gap: 10, // space between buttons
+},
+
+courseItemHalf: {
+  flexBasis: "48%", // each button ~half width
+  flexDirection: "row",
+  alignItems: "center",
+  backgroundColor: "#000",
+  padding: 15,
+  borderRadius: 12,
+  marginBottom: 10,
+},
   cardTitle: { color: "beige", fontSize: 16, fontWeight: "700", marginBottom: 10 },  
   courseItem: { flexDirection: "row", alignItems: "center", backgroundColor: "#2a2a2a", padding: 15, borderRadius: 12, marginBottom: 15 },  
   courseText: { color: "#f3eadf", fontWeight: "700", marginLeft: 12 },  
-  islandFooter: { position: "absolute", bottom: 25, alignSelf: "center", width: screenWidth - 150, height: 55, backgroundColor: "#2b1a10", borderRadius: 35, flexDirection: "row", justifyContent: "space-around", alignItems: "center", elevation: 20 },  
-  iconWrap: { width: 40, height: 40, borderRadius: 20, justifyContent: "center", alignItems: "center" },  
+  
+  footer: {
+  position: "absolute",
+  bottom: 0,
+  left: 0,
+  right: 0,
+  height: 180, // 2-screen-feel tall footer
+  backgroundColor: "rgba(60, 40, 20, 0.80)",
+  borderTopLeftRadius: 25,
+  borderTopRightRadius: 25,
+  padding: 20,
+  flexDirection: "row",
+  justifyContent: "space-between",
+  alignItems: "center",
+},
+
+footerContent: {
+  flex: 1,
+},
+closeBtn: {
+  position: "absolute",
+  top: 15,
+  left: 35,
+  zIndex: 10,
+},
+
+progressTitle: {
+  color: "#fff",
+  fontSize: 28,
+  fontWeight: "600",
+  fontFamily: "Sacramento_400Regular",
+},
+
+progressPercent: {
+  color: "#d6a86a",
+  fontSize: 28,
+  fontWeight: "bold",
+  marginTop: 5,
+},
+
+progressSub: {
+  color: "#aaa",
+  fontSize: 12,
+  marginTop: 4,
+},
+
+sendCircle: {
+  width: 45,
+  height: 45,
+  borderRadius: 25,
+  backgroundColor: "#000",
+  justifyContent: "center",
+  alignItems: "center",
+  position: "absolute",
+  right: 20,
+  top: 20,
+},
+
+footerImage: {
+  position: "absolute",
+  right: 20,
+  top: -55, // 🔥 makes it slightly come out
+  width: 210,
+  height: 250,
+},
+
+
   overlayContainer: { position: "absolute", left: 0, right: 0, height: screenHeight * 0.9, backgroundColor: "rgba(0,0,0,0.65)", borderTopLeftRadius: 20, borderTopRightRadius: 20, zIndex: 999, elevation: 50 },  
   overlayHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 20, borderBottomWidth: 1, borderBottomColor: "#444" },  
   overlayTitle: { color: "#fff", fontSize: 18, fontWeight: "700" },  

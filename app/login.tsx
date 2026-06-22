@@ -15,6 +15,7 @@ import {
   ScrollView,
   TouchableWithoutFeedback,
   Keyboard,
+  Image,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
@@ -136,23 +137,27 @@ export default function Login() {
 
       {/* GRADIENT (BEHIND CONTENT) */}
       <LinearGradient
-        colors={["rgba(0,0,0,0.55)", "rgba(0,0,0,1)"]}
+        colors={["rgba(0,0,0,0.45)", "rgba(0,0,0,85)"]}
         style={StyleSheet.absoluteFillObject}
         pointerEvents="none"
       />
 
       {/* CONTENT */}
       <View style={{ flex: 1 }}>
-        {/* HEADER */}
-        <View style={styles.header}>
-          <View style={styles.logo}>
-            <Text style={{ fontWeight: "800", color: "#111" }}>IBC</Text>
-          </View>
-          <View>
-            <Text style={styles.headerTitle}>Imperial Boosters College</Text>
-            <Text style={styles.headerSub}>Student Portal</Text>
-          </View>
-        </View>
+{/* HEADER */}
+<View style={styles.header}>
+  <View style={styles.logo}>
+    <Image
+      source={{ uri: "https://jstack-sigma.vercel.app/imperialbc/react-native-app/ibc-logo.png" }}
+      style={{ width: 100, height: 100 }} // adjust size as needed
+      resizeMode="contain"
+    />
+  </View>
+  <View>
+    <Text style={styles.headerTitle}>Imperial Boosters College</Text>
+    <Text style={styles.headerSub}>Student Portal</Text>
+  </View>
+</View>
 
         {/* FORM */}
         <KeyboardAvoidingView
@@ -312,8 +317,6 @@ const styles = StyleSheet.create({
   logo: {
     width: 42,
     height: 42,
-    borderRadius: 21,
-    backgroundColor: "#d6a86a",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -357,13 +360,13 @@ const styles = StyleSheet.create({
   eye: { position: "absolute", right: 16, top: 16 },
 
   button: {
-    backgroundColor: "#d6a86a",
+    backgroundColor: "beige",
     padding: 14,
     borderRadius: 999,
     alignItems: "center",
     marginTop: 6,
   },
-  btnText: { fontWeight: "800", color: "#111" },
+  btnText: { fontWeight: "900", color: "#000" },
 
   detailsBox: {
     backgroundColor: "rgba(255,255,255,.08)",

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useRef, useEffect } from "react";
 import {
   View,
   Text,
@@ -7,51 +7,135 @@ import {
   ScrollView,
   Dimensions,
   Animated,
+  Image,
 } from "react-native";
-import { BlurView } from "expo-blur";
+import { ImageBackground } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 
-const screenHeight = Dimensions.get("window").height;
 const screenWidth = Dimensions.get("window").width;
 
 type Props = {
   onClose: () => void;
 };
 
-const MenuSection = ({ title, items, open, onToggle, onItemPress }) => {
-  return (
-    <View style={styles.section}>
-      <TouchableOpacity onPress={onToggle} style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>{title}</Text>
-        <Ionicons
-          name={open ? "chevron-up" : "chevron-down"}
-          size={20}
-          color="#fff"
-        />
-      </TouchableOpacity>
+// MENU DATA
+const menuItems = [
+  {
+    section: "Account",
+    items: [
+      { name: "Profile", icon: "person-circle" },
+      { name: "Student ID Card", icon: "id-card" },
+      { name: "Change Password", icon: "key" },
+      { name: "Security", icon: "shield-checkmark" },
+    ],
+  },
+  {
+    section: "Academics",
+    items: [
+      { name: "Courses", icon: "book" },
+      { name: "Timetables & Class Schedule", icon: "calendar" },
+      { name: "Assignments & Exams", icon: "file-tray-full" },
+      { name: "Results, Grades & Performances", icon: "stats-chart" },
+    ],
+  },
+  {
+    section: "Finance",
+    items: [
+      { name: "Tuition Fees Summary", icon: "cash" },
+      { name: "Pay Tuition Fees", icon: "card" },
+      { name: "Tuition & Payment History", icon: "receipt" },
+      { name: "Scholarships", icon: "trophy" },
+    ],
+  },
+  {
+    section: "Communication",
+    items: [
+      { name: "Announcements", icon: "megaphone" },
+      { name: "Messages", icon: "chatbubbles" },
+      { name: "Deadlines", icon: "alarm" },
+      { name: "Chat Tutors", icon: "chatbox-ellipses" },
+      { name: "News", icon: "newspaper" },
+      { name: "Calendars", icon: "calendar" },
+      { name: "Help Desk", icon: "help-circle" },
+    ],
+  },
+  {
+    section: "Resources",
+    items: [
+      { name: "Library", icon: "library" },
+      { name: "Codes & Conducts", icon: "document-text" },
+      { name: "E-Learning", icon: "school" },
+      { name: "Downloads", icon: "download" },
+    ],
+  },
+  {
+    section: "Community",
+    items: [
+      { name: "Clubs", icon: "people" },
+      { name: "Events", icon: "calendar" },
+      { name: "Student Forum", icon: "chatbubbles" },
+    ],
+  },
+];
 
-      {open &&
-        items.map((item: string, i: number) => (
-          <TouchableOpacity
-            key={i}
-            style={styles.item}
-            onPress={() => onItemPress(item)}
-          >
-            <Text style={styles.itemText}>{item}</Text>
-          </TouchableOpacity>
-        ))}
-    </View>
-  );
+// ROUTE MAP
+const routeMap: Record<string, string> = {
+  "Profile": "/profile",
+  "Student ID Card": "/id-card",
+  "Change Password": "/change-password",
+  "Security": "/security",
+  "Courses": "/courses",
+  "Timetables & Class Schedule": "/timetable",
+  "Assignments & Exams": "/courses",
+  "Results, Grades & Performances": "/performance",
+  "Tuition Fees Summary": "/finance",
+  "Pay Tuition Fees": "/finance",
+  "Tuition & Payment History": "/finance",
+  "Scholarships": "/scholarships",
+  "Announcements": "/messages",
+  "Messages": "/messages",
+  "Deadlines": "/messages",
+  "Chat Tutors": "/messages",
+  "News": "/messages",
+  "Calendars": "/messages",
+  "Help Desk": "/help",
+  "Library": "/library",
+  "Codes & Conducts": "/codes",
+  "E-Learning": "/elearning",
+  "Downloads": "/downloads",
+  "Clubs": "/clubs",
+  "Events": "/events",
+  "Student Forum": "/forum",
 };
 
-export default function SchoolActionOverlay({ onClose }: Props) {
-  const [active, setActive] = useState<string | null>(null);
-  const router = useRouter();
+// SINGLE SECTION COMPONENT
+const MenuSection = ({ title, items, onItemPress }) => (
+  <View style={styles.section}>
+    <Text style={styles.sectionTitle}>{title}</Text>
+    {items.map((item, i) => (
+      <TouchableOpacity
+        key={i}
+        style={styles.item}
+        onPress={() => onItemPress(item.name)}
+      >
+        <Ionicons
+          name={item.icon as any}
+          size={22}
+          color="beige"
+          style={{ marginRight: 12 }}
+        />
+        <Text style={styles.itemText}>{item.name}</Text>
+      </TouchableOpacity>
+    ))}
+  </View>
+);
 
-  // 🔥 SLIDE ANIMATION
+// MAIN OVERLAY COMPONENT
+export default function SchoolActionOverlay({ onClose }: Props) {
+  const router = useRouter();
   const slideAnim = useRef(new Animated.Value(screenWidth)).current;
-  const overlayOpacity = useRef(new Animated.Value(1)).current; // add overlay opacity
+  const overlayOpacity = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
     Animated.timing(slideAnim, {
@@ -61,108 +145,22 @@ export default function SchoolActionOverlay({ onClose }: Props) {
     }).start();
   }, []);
 
-  const toggle = (section: string) =>
-    setActive(active === section ? null : section);
+  // HANDLE MENU ITEM PRESS
+  const handleItemPress = (itemName: string) => {
+    const route = routeMap[itemName];
+    if (!route) return; // no route, do nothing
 
-  const handleItemPress = (item: string) => {
-    // Example routes — adjust to your actual paths
-    switch (item) {
-      case "Profile":
-        router.push("/profile");
-        break;
-      case "Student ID Card":
-        router.push("/student-id");
-        break;
-      case "Change Password":
-        router.push("/change-password");
-        break;
-      case "Security":
-        router.push("/security");
-        break;
-
-      case "Courses":
-        router.push("/../course");
-        break;
-      case "Assignments":
-        router.push("/../course");
-        break;
-      case "Exams":
-        router.push("/../performance");
-        break;
-      case "Results & Grades":
-        router.push("/../performance");
-        break;
-      case "Class Schedule":
-        router.push("/../course");
-        break;
-
-      case "Tuution Fees Summary":
-        router.push("/../finance");
-        break;
-      case "Pay Tuition Fees":
-        router.push("/../finance");
-        break;
-      case "Tuition & Payment History":
-        router.push("/../finance");
-        break;
-      case "Scholarships":
-        router.push("/scholarships");
-        break;
-
-      case "Announcements":
-        router.push("/announcements");
-        break;
-      case "Messages":
-        router.push("/../messages");
-        break;
-      case "Deadlines":
-        router.push("/../dashboard");
-        break;
-      case "Chat Tutors":
-        router.push("/../messages");
-        break;
-      case "News":
-        router.push("/../dsshboard");
-        break;
-      case "Calendars":
-        router.push("/../course");
-        break;
-      case "Help Desk":
-        router.push("/help-desk");
-        break;
-
-      case "Library":
-        router.push("/library");
-        break;
-      case "Codes & Conducts":
-        router.push("/codes-conducts");
-        break;
-      case "E-Learning":
-        router.push("/e-learning");
-        break;
-      case "Downloads":
-        router.push("/downloads");
-        break;
-
-      case "Clubs":
-        router.push("/clubs");
-        break;
-      case "Events":
-        router.push("/events");
-        break;
-      case "Student Forum":
-        router.push("/forum");
-        break;
-
-      default:
-        console.log("Clicked:", item);
-        break;
-    }
-    // Close overlay after navigation
-    onClose();
+    Animated.parallel([
+      Animated.timing(slideAnim, { toValue: screenWidth, duration: 150, useNativeDriver: true }),
+      Animated.timing(overlayOpacity, { toValue: 0, duration: 150, useNativeDriver: true }),
+    ]).start(() => {
+      onClose();
+      router.push(route);
+    });
   };
+
+  // HANDLE CLOSE
   const handleClose = () => {
-    // Animate slide AND fade overlay together
     Animated.parallel([
       Animated.timing(slideAnim, {
         toValue: screenWidth,
@@ -179,155 +177,101 @@ export default function SchoolActionOverlay({ onClose }: Props) {
 
   return (
     <Animated.View style={[styles.overlay, { opacity: overlayOpacity }]}>
-    <BlurView intensity={80} tint="dark" style={styles.overlay}>
-      {/* 🔥 WRAPPED IN Animated.View WITH SLIDE */}
-      <Animated.View style={{ transform: [{ translateX: slideAnim }] }}>
-        <ScrollView showsVerticalScrollIndicator={false}>
-          {/* ===== PARENT CARD ===== */}
-          <View style={styles.parentCard}>
-            {/* ===== EACH SECTION AS MINI CARD ===== */}
-            <MenuSection
-              title="Account"
-              open={active === "account"}
-              onToggle={() => toggle("account")}
-              items={["Profile", "Student ID Card", "Change Password", "Security"]}
-              onItemPress={handleItemPress}
-            />
+      <ImageBackground
+        source={{
+          uri: "https://jstack-sigma.vercel.app/imperialbc/react-native-app/dashboardbg.jpg",
+        }}
+        resizeMode="cover"
+        style={styles.overlay}
+      >
+        <View
+          style={{
+            ...StyleSheet.absoluteFillObject,
+            backgroundColor: "rgba(0,0,0,0.65)",
+          }}
+        />
 
-            <MenuSection
-              title="Academics"
-              open={active === "academics"}
-              onToggle={() => toggle("academics")}
-              items={[
-                "Courses",
-                "Assignments",
-                "Exams",
-                "Results & Grades",
-                "Class Schedule",
-              ]}
-              onItemPress={handleItemPress}
-            />
-
-            <MenuSection
-              title="Finance"
-              open={active === "finance"}
-              onToggle={() => toggle("finance")}
-              items={[
-                "Tuution Fees Summary",
-                "Pay Tuition Fees",
-                "Tuition & Payment History",
-                "Scholarships",
-              ]}
-              onItemPress={handleItemPress}
-            />
-
-            <MenuSection
-              title="Communication"
-              open={active === "communication"}
-              onToggle={() => toggle("communication")}
-              items={[
-                "Announcements",
-                "Messages",
-                "Deadlines",
-                "Chat Tutors",
-                "News",
-                "Calendars",
-                "Help Desk",
-              ]}
-              onItemPress={handleItemPress}
-            />
-
-            <MenuSection
-              title="Resources"
-              open={active === "resources"}
-              onToggle={() => toggle("resources")}
-              items={["Library", "Codes & Conducts", "E-Learning", "Downloads"]}
-              onItemPress={handleItemPress}
-            />
-
-            <MenuSection
-              title="Community"
-              open={active === "community"}
-              onToggle={() => toggle("community")}
-              items={["Clubs", "Events", "Student Forum"]}
-              onItemPress={handleItemPress}
+        {/* HEADER */}
+        <View style={styles.header}>
+          <View style={styles.logo}>
+            <Image
+              source={{
+                uri: "https://jstack-sigma.vercel.app/imperialbc/react-native-app/ibc-logo.png",
+              }}
+              style={{ width: 70, height: 70 }}
+              resizeMode="contain"
             />
           </View>
+          <View style={{ marginLeft: 12 }}>
+            <Text style={styles.headerTitle}>Imperial Boosters College</Text>
+            <Text style={styles.headerSub}>Student Portal</Text>
+          </View>
+        </View>
 
-          {/* CLOSE BUTTON */}
-        <TouchableOpacity onPress={handleClose} style={styles.closeBtn}>
-              <Ionicons name="close" size={28} color="#ddd" />
+        {/* MENU */}
+        <Animated.View style={{ transform: [{ translateX: slideAnim }] }}>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{ paddingVertical: 200, paddingHorizontal: 20 }}
+          >
+            <View style={styles.parentCard}>
+              {menuItems.map((section, i) => (
+                <MenuSection
+                  key={i}
+                  title={section.section}
+                  items={section.items}
+                  onItemPress={handleItemPress}
+                />
+              ))}
+
+              {/* BOTTOM OPTIONS */}
+              <View style={styles.bottomCard}>
+                <TouchableOpacity style={styles.upgradeBtn}>
+                  <Text style={styles.upgradeText}>Upgrade Version 21.03.4</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.settingsBtn}>
+                  <Ionicons name="settings" size={24} color="beige" />
+                  <Text style={styles.settingsText}>Settings</Text>
+                </TouchableOpacity>
+                <View style={{ flexDirection: "row", justifyContent: "flex-end", marginTop: 10 }}>
+                  <TouchableOpacity
+                    style={styles.settingsBtn}
+                    onPress={() => router.push("/login")}
+                  >
+                    <Ionicons name="exit" size={24} color="beige" />
+                    <Text style={styles.settingsText}>Sign Out</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+
+            {/* CLOSE BUTTON */}
+            <TouchableOpacity onPress={handleClose} style={styles.closeBtn}>
+              <Ionicons name="close" size={28} color="peru" />
             </TouchableOpacity>
-        </ScrollView>
-      </Animated.View>
-    </BlurView>
+          </ScrollView>
         </Animated.View>
+      </ImageBackground>
+    </Animated.View>
   );
 }
 
+// STYLES
 const styles = StyleSheet.create({
-  overlay: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    zIndex: 999,
-    paddingTop: 70,
-    paddingHorizontal: 20,
-    backgroundColor: "rgba(0,0,0,0.6)", // dark overlay behind blur
-  },
-
-  // Parent card: very dark brown, transparent
-  parentCard: {
-    backgroundColor: "rgba(59,36,22,0.65)", // very dark brown, 65% opacity
-    borderRadius: 16,
-    padding: 15,
-    marginHorizontal: 10,
-    marginBottom: 20,
-  },
-
-  // Section mini cards slightly lighter, semi-transparent too
-  section: {
-    backgroundColor: "rgba(0,0,0,0.50)", // lighter dark brown, 50% opacity
-    borderRadius: 12,
-    padding: 20,
-    marginBottom: 12,
-    minHeight: 50, // adjust height
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-    elevation: 5,
-  },
-
-  sectionHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-
-  sectionTitle: {
-    color: "#fff",
-    fontSize: 18,
-    fontWeight: "700",
-  },
-
-  item: {
-    paddingVertical: 8,
-    paddingLeft: 10,
-  },
-
-  itemText: {
-    color: "peru",
-    fontSize: 15,
-  },
-
-  closeBtn: {
-    alignSelf: "center",
-    marginTop: 30,
-    backgroundColor: "rgba(90,61,39,0.75)", // matches parent card
-    padding: 14,
-    borderRadius: 30,
-  },
+  overlay: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 999 },
+  header: { flexDirection: "row", alignItems: "center", paddingVertical: 50, paddingHorizontal: 20, backgroundColor: "rgba(0,0,0,0.35)", borderBottomLeftRadius: 16, borderBottomRightRadius: 16, zIndex: 10 },
+  logo: { width: 50, height: 50, borderRadius: 12, overflow: "hidden" },
+  headerTitle: { color: "beige", fontSize: 20, fontWeight: "700" },
+  headerSub: { color: "peru", fontSize: 14, marginTop: 2 },
+  parentCard: { marginTop: -150, backgroundColor: "rgba(0,0,0,0.55)", borderRadius: 16, padding: 20 },
+  section: { marginBottom: 20 },
+  sectionTitle: { color: "beige", fontSize: 18, fontWeight: "700", marginBottom: 12 },
+  item: { flexDirection: "row", alignItems: "center", paddingVertical: 12, paddingHorizontal: 14, borderRadius: 12, backgroundColor: "rgba(0,0,0,0.5)", marginBottom: 10 },
+  itemText: { color: "peru", fontSize: 16 },
+  closeBtn: { alignSelf: "center", marginTop: 30, backgroundColor: "rgba(90,61,39,0.75)", padding: 14, borderRadius: 30 },
+  bottomCard: { marginTop: 30, paddingTop: 15, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.1)" },
+  upgradeBtn: { padding: 12, backgroundColor: "rgba(90,61,39,0.75)", borderRadius: 12, marginBottom: 12 },
+  upgradeText: { color: "beige", fontWeight: "600", textAlign: "center" },
+  settingsBtn: { flexDirection: "row", alignItems: "center", padding: 10 },
+  settingsText: { color: "beige", fontSize: 16, marginLeft: 10 },
 });

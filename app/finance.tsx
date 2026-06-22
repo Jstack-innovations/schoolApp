@@ -8,13 +8,14 @@ import {
   Animated,
   ScrollView,
   Alert,
+  Image,
 } from "react-native";
+import { ImageBackground } from "react-native";
 import { WebView } from "react-native-webview";
 import { useRouter } from "expo-router";
 import SchoolActionOverlay from "../components/SchoolActionOverlay";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FontAwesome } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 
 const screenHeight = Dimensions.get("window").height;
 const screenWidth = Dimensions.get("window").width;
@@ -30,7 +31,6 @@ export default function Dashboard() {
   const [refreshKey, setRefreshKey] = useState(0);
 
   const headerAnim = useRef(new Animated.Value(-120)).current;
-  const bannerAnim = useRef(new Animated.Value(screenWidth)).current;
 
   const fetchDashboardData = async () => {
     try {
@@ -39,29 +39,35 @@ export default function Dashboard() {
         { credentials: "include" }
       );
       const data = await res.json();
-
-      if (data.success) {
-        setStudent(data.student);
-      }
+      if (data.success) setStudent(data.student);
     } catch (err) {
       console.log("Error fetching dashboard:", err);
     }
   };
 
-  // ===== INITIAL ANIMATION & FETCH =====
   useEffect(() => {
     Animated.timing(headerAnim, { toValue: 0, duration: 500, useNativeDriver: true }).start();
-    Animated.timing(bannerAnim, { toValue: 0, duration: 600, useNativeDriver: true }).start();
     fetchDashboardData();
   }, [refreshKey]);
 
-  // ===== OVERLAY HANDLERS =====
+  const arrowAnim = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.loop(
+      Animated.sequence([
+        Animated.timing(arrowAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
+        Animated.timing(arrowAnim, { toValue: 2, duration: 600, useNativeDriver: true }),
+        Animated.timing(arrowAnim, { toValue: 3, duration: 600, useNativeDriver: true }),
+        Animated.timing(arrowAnim, { toValue: 0, duration: 300, useNativeDriver: true }),
+      ])
+    ).start();
+  }, []);
+
   const showOverlayFunc = (type: string) => {
     if (type === "autopay") {
       Alert.alert(
         "Autopay Not Enrolled",
         "Your account hasn't been enrolled on autopayment. Please visit the school admins or help desk for assistance.",
-        [{ text: "OK", style: "default" }]
+        [{ text: "OK" }]
       );
       return;
     }
@@ -69,92 +75,142 @@ export default function Dashboard() {
     setActiveOverlay(type);
     overlayAnim.setValue(screenHeight);
     setIsAnimating(true);
-    Animated.timing(overlayAnim, {
-      toValue: screenHeight * 0.2,
-      duration: 400,
-      useNativeDriver: false,
-    }).start(() => setIsAnimating(false));
+    Animated.timing(overlayAnim, { toValue: screenHeight * 0.2, duration: 400, useNativeDriver: false })
+      .start(() => setIsAnimating(false));
   };
 
   const hideOverlay = () => {
     if (isAnimating) return;
     setIsAnimating(true);
-    Animated.timing(overlayAnim, {
-      toValue: screenHeight,
-      duration: 300,
-      useNativeDriver: false,
-    }).start(() => {
-      setActiveOverlay(null);
-      setIsAnimating(false);
-    });
+    Animated.timing(overlayAnim, { toValue: screenHeight, duration: 300, useNativeDriver: false })
+      .start(() => {
+        setActiveOverlay(null);
+        setIsAnimating(false);
+      });
   };
 
   return (
     <SafeAreaView style={styles.container}>
+      
+                  {/* ACTION BAR */}
+      <View style={styles.actionBar}>
+        {/* Back Button */}
+       <TouchableOpacity style={styles.iconCircle} onPress={() => router.back()}>
+    <FontAwesome name="arrow-left" size={18} color="#f3eadf" />
+  </TouchableOpacity>
+
+        <View style={styles.rightActions}>
+          {/* Share */}
+          <TouchableOpacity style={[styles.iconCircle, { marginRight: 12 }]}>
+            <FontAwesome name="share-alt" size={16} color="#f3eadf" />
+          </TouchableOpacity>
+
+          {/* More */}
+          <TouchableOpacity style={styles.iconCircle}>
+            <FontAwesome name="ellipsis-v" size={16} color="#f3eadf" />
+          </TouchableOpacity>
+        </View>
+      </View>
+      
       {/* HEADER */}
       <Animated.View style={[styles.header, { transform: [{ translateY: headerAnim }] }]}>
-        <View style={styles.logo}>
-          <Text style={{ fontWeight: "800", color: "#fff" }}>IBC</Text>
-        </View>
-        <View style={styles.headerText}>
-          <Text style={styles.headerTitle}>Imperial Boosters College</Text>
-          <Text style={styles.headerSub}>Student Dashboard</Text>
-        </View>
+       {/* HEADER */}
+<View style={styles.header}>
+  <View style={styles.logo}>
+    <Image
+      source={{ uri: "https://jstack-sigma.vercel.app/imperialbc/react-native-app/ibc-logo.png" }}
+      style={{ width: 70, height: 70 }} // adjust size as needed
+      resizeMode="contain"
+    />
+  </View>
+  <View>
+    <Text style={styles.headerTitle}>Imperial Boosters College</Text>
+    <Text style={styles.headerSub}>Student Performances</Text>
+  </View>
+</View>
         <TouchableOpacity style={styles.bell}>
           <FontAwesome name="bell" size={22} color="#8B7355" />
         </TouchableOpacity>
       </Animated.View>
 
-      {/* BANNER */}
-      {student && (
-        <Animated.View
-          style={{ transform: [{ translateX: bannerAnim }], marginHorizontal: 20, marginTop: 20 }}
-        >
-          <LinearGradient colors={["#6f4a2d", "#2b1a10"]} style={styles.bannerBox}>
-            <Text style={styles.bannerTitle}>Finance Board – {student.full_name}</Text>
-            <Text style={styles.bannerText}>ID: {student.student_id}</Text>
-            <Text style={styles.bannerText}>Class: {student.departmental_id}</Text>
-            <Text style={styles.bannerText}>Faculty: {student.faculty}</Text>
-            <Text style={styles.bannerText}>Access your finances, active invoices, statements&reciepts, autopayments & help desks</Text>
-          </LinearGradient>
-        </Animated.View>
-      )}
+      {/* BACKGROUND + DARK OVERLAY */}
+      <ImageBackground
+        source={{ uri: "https://jstack-sigma.vercel.app/imperialbc/react-native-app/dashboardbg.jpg" }}
+        style={styles.background}
+        resizeMode="cover"
+      >
+        <View style={styles.darkOverlay}>
 
-      {/* BUTTONS */}
-      <ScrollView contentContainerStyle={styles.scroll}>
-        <View style={styles.buttonContainer}>
-          {[
-            { key: "invoice", label: "Invoice", icon: "file" },
-            { key: "statements", label: "Statements", icon: "list" },
-            { key: "receipt", label: "Receipt", icon: "money" },
-            { key: "autopay", label: "Autopay", icon: "credit-card" },
-          ].map((btn) => (
-            <TouchableOpacity
-              key={btn.key}
-              style={styles.button}
-              onPress={() => showOverlayFunc(btn.key)}
-            >
-              <FontAwesome name={btn.icon} size={22} color="#fff" />
-              <Text style={styles.buttonText}>{btn.label}</Text>
-            </TouchableOpacity>
-          ))}
+          {/* SCROLLABLE BUTTONS */}
+          <ScrollView contentContainerStyle={styles.scroll}>
+            <View style={styles.buttonContainer}>
+              {[
+                { key: "statements", label: "Statements", icon: "list" },
+                { key: "receipt", label: "Receipt", icon: "money" },
+                { key: "autopay", label: "Autopay", icon: "credit-card" },
+              ].map((btn) => (
+                <View key={btn.key} style={{ marginBottom: 15 }}>
+                  <TouchableOpacity activeOpacity={0.85} onPress={() => showOverlayFunc(btn.key)}>
+                    <View style={[styles.gradientButton, { backgroundColor: "rgba(0,0,0,0.55)" }]}>
+                      <View style={styles.gradientLeft}>
+                        <FontAwesome name={btn.icon} size={20} color="#f3eadf" />
+                        <Text style={styles.gradientText}>{btn.label}</Text>
+                      </View>
+                      <View style={{ flexDirection: "row" }}>
+                        {[0, 1, 2].map((i) => {
+                          const translateX = arrowAnim.interpolate({
+                            inputRange: [0, 1, 2, 3],
+                            outputRange: [0, 6 * i, 6 * i, 0],
+                            extrapolate: "clamp",
+                          });
+                          const opacity = arrowAnim.interpolate({
+                            inputRange: [i, i + 0.5, i + 1],
+                            outputRange: [0.3, 1, 0.3],
+                            extrapolate: "clamp",
+                          });
+                          return (
+                            <Animated.View
+                              key={i}
+                              style={{ transform: [{ translateX }], opacity, marginLeft: 4 }}
+                            >
+                              <FontAwesome
+                                name="arrow-right"
+                                size={16}
+                                color="#f3eadf"
+                                style={{ textShadowColor: "#d6a86a", textShadowOffset: { width: 0, height: 0 }, textShadowRadius: 8 }}
+                              />
+                            </Animated.View>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  </TouchableOpacity>
+                </View>
+              ))}
+            </View>
+          </ScrollView>
+          
+
+          {/* WEBVIEW - SEPARATE, SCROLLABLE */}
+       <View
+  style={{
+    height: 500,          // fixed height
+    marginTop: 0,        // space from buttons
+    borderRadius: 15,
+    overflow: "hidden",
+    backgroundColor: "#1a1a1a",
+  }}
+>
+  <WebView
+    source={{ uri: "https://wealthbridges.online/ACCOUNT/app_invoice.php" }}
+    style={{ flex: 1 }} // let it fill only this container
+    javaScriptEnabled
+    domStorageEnabled
+  />
+</View>
+
         </View>
-      </ScrollView>
-
-      {/* FOOTER */}
-      <View style={styles.islandFooter}>
-        <TouchableOpacity style={styles.iconWrap} onPress={() => router.push("/dashboard")}>
-          <FontAwesome name="home" size={18} color="#d1d1d1" />
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.iconWrap} onPress={() => setRefreshKey(prev => prev + 1)}>
-          <FontAwesome name="refresh" size={18} color="#d1d1d1" />
-        </TouchableOpacity>
-
-        <TouchableOpacity style={styles.iconWrap} onPress={() => setShowOverlay(true)}>
-          <FontAwesome name="user" size={18} color="#d1d1d1" />
-        </TouchableOpacity>
-      </View>
+      </ImageBackground>
 
       {showOverlay && <SchoolActionOverlay onClose={() => setShowOverlay(false)} />}
 
@@ -172,18 +228,7 @@ export default function Dashboard() {
               <FontAwesome name="close" size={30} color="#fff" />
             </TouchableOpacity>
           </View>
-
           <ScrollView contentContainerStyle={styles.overlayContent}>
-            {/* OVERLAY CONTENT */}
-            {activeOverlay === "invoice" && (
-              <WebView
-                source={{ uri: "https://wealthbridges.online/ACCOUNT/app_invoice.php" }}
-                style={{ height: screenHeight * 0.75 }}
-                javaScriptEnabled
-                domStorageEnabled
-              />
-            )}
-
             {activeOverlay === "statements" && (
               <WebView
                 source={{ uri: "https://wealthbridges.online/ACCOUNT/app_download_statement.php" }}
@@ -192,7 +237,6 @@ export default function Dashboard() {
                 domStorageEnabled
               />
             )}
-
             {activeOverlay === "receipt" && (
               <WebView
                 source={{ uri: "https://wealthbridges.online/ACCOUNT/receipt.php" }}
@@ -209,22 +253,37 @@ export default function Dashboard() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#000" },
+  container: { flex: 1, backgroundColor: "#000"},
+  background: { flex: 1 },
+  darkOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.55)" },
   scroll: { padding: 20 },
-  header: { flexDirection: "row", gap: 12, padding: 25, marginTop: 30, alignItems: "center", backgroundColor: "#000" },
+  actionBar: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 60,
+    paddingTop: 20,
+    paddingBottom: 5,
+  },
+  rightActions: { flexDirection: "row", alignItems: "center" },
+  iconCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "#2a2a2a",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  header: { flexDirection: "row", gap: 12, padding: 10, marginTop: -10, alignItems: "center", },
   headerText: { flex: 1 },
-  logo: { width: 42, height: 42, borderRadius: 21, backgroundColor: "#6f4a2d", alignItems: "center", justifyContent: "center" },
+  logo: { width: 42, height: 42, alignItems: "center", justifyContent: "center" },
   headerTitle: { fontSize: 14, fontWeight: "700", color: "#f3eadf" },
   headerSub: { fontSize: 11, color: "#cbbba8" },
   bell: { marginLeft: "auto" },
-  bannerBox: { padding: 20, borderRadius: 15, shadowColor: "#000", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 5, elevation: 5 },
-  bannerTitle: { color: "#fff", fontSize: 18, fontWeight: "700" },
-  bannerText: { color: "#fff", marginTop: 5 },
-  buttonContainer: { flexDirection: "row", flexWrap: "wrap", marginTop: 20, justifyContent: "space-between" },
-  button: { width: "48%", backgroundColor: "#4b2e1f", paddingVertical: 12, borderRadius: 15, alignItems: "center", marginBottom: 15 },
-  buttonText: { color: "#fff", marginTop: 10, fontWeight: "700", textAlign: "center" },
-  islandFooter: { position: "absolute", bottom: 25, alignSelf: "center", width: screenWidth - 150, height: 55, backgroundColor: "#2b1a10", borderRadius: 35, flexDirection: "row", justifyContent: "space-around", alignItems: "center", elevation: 20 },
-  iconWrap: { width: 40, height: 40, borderRadius: 20, justifyContent: "center", alignItems: "center" },
+  buttonContainer: { flexDirection: "column", marginTop: 20 },
+  gradientButton: { width: "100%", paddingVertical: 18, paddingHorizontal: 20, borderRadius: 18, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  gradientLeft: { flexDirection: "row", alignItems: "center", gap: 12 },
+  gradientText: { color: "#f3eadf", fontWeight: "700", fontSize: 15 },
   overlayContainer: { position: "absolute", left: 0, right: 0, height: screenHeight * 0.9, backgroundColor: "rgba(0,0,0,0.85)", borderTopLeftRadius: 20, borderTopRightRadius: 20, zIndex: 999, elevation: 50 },
   overlayHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 20, borderBottomWidth: 1, borderBottomColor: "#444" },
   overlayTitle: { color: "#fff", fontSize: 18, fontWeight: "700" },

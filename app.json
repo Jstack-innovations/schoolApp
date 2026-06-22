@@ -1,49 +1,28 @@
 {
   "expo": {
-    "name": "schoolApp",
+    "name": "IBC Portal",
     "slug": "schoolApp",
     "version": "1.0.0",
-    "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
-    "scheme": "schoolapp",
-    "userInterfaceStyle": "automatic",
-    "newArchEnabled": true,
-    "ios": {
-      "supportsTablet": true
+    "icon": "https://jstack-sigma.vercel.app/imperialbc/react-native-app/ibc-logo.png",
+    "splash": {
+      "image": "https://jstack-sigma.vercel.app/imperialbc/react-native-app/ibc-logo.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#000000"
     },
     "android": {
+      "package": "com.devsams.schoolApp",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png",
-        "softwareKeyboardLayoutMode": "resize"
-      },
-      "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+        "foregroundImage": "https://jstack-sigma.vercel.app/imperialbc/react-native-app/ibc-logo.png",
+        "backgroundColor": "#000000"
+      }
     },
-    "web": {
-      "output": "static",
-      "favicon": "./assets/images/favicon.png"
+    "ios": {
+      "bundleIdentifier": "com.devsams.schoolApp"
     },
-    "plugins": [
-      "expo-router",
-      [
-        "expo-splash-screen",
-        {
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 200,
-          "resizeMode": "contain",
-          "backgroundColor": "#ffffff",
-          "dark": {
-            "backgroundColor": "#000000"
-          }
-        }
-      ]
-    ],
-    "experiments": {
-      "typedRoutes": true,
-      "reactCompiler": true
+    "extra": {
+      "eas": {
+        "projectId": "f92f128c-69ac-4770-beca-521657959178"
+      }
     }
   }
 }
